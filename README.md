@@ -27,9 +27,22 @@ cloud drive, and not a cable in your bag.
 
 ## See it in action
 
-<p align="center">
-  <img src="assets/screenshot-home.jpg" width="340" alt="The palmPC app showing the folders on a connected laptop" />
-</p>
+<table>
+  <tr>
+    <td align="center" width="20%"><img src="assets/screenshots/01-pc-storage.jpg" width="150" alt="Browsing the laptop's folders from the phone" /><br/><sub>Laptop on phone</sub></td>
+    <td align="center" width="20%"><img src="assets/screenshots/02-phone-storage.jpg" width="150" alt="Browsing the phone's storage from the laptop" /><br/><sub>Phone on laptop</sub></td>
+    <td align="center" width="20%"><img src="assets/screenshots/03-grid-view.jpg" width="150" alt="Grid layout with folder previews" /><br/><sub>List or grid</sub></td>
+    <td align="center" width="20%"><img src="assets/screenshots/04-drag-and-drop.jpg" width="150" alt="Selecting an item to drag" /><br/><sub>Drag &amp; drop</sub></td>
+    <td align="center" width="20%"><img src="assets/screenshots/05-move-or-copy.jpg" width="150" alt="Move or copy confirmation sheet" /><br/><sub>Move or copy</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="20%"><img src="assets/screenshots/07-send-to-phone.jpg" width="150" alt="Choosing a destination folder on the other device" /><br/><sub>Send to folder</sub></td>
+    <td align="center" width="20%"><img src="assets/screenshots/09-share-to-any-app.jpg" width="150" alt="Sharing a photo to another app" /><br/><sub>Share to any app</sub></td>
+    <td align="center" width="20%"><img src="assets/screenshots/10-transfer-history.jpg" width="150" alt="Transfer history with direction and sizes" /><br/><sub>Transfer history</sub></td>
+    <td align="center" width="20%"><img src="assets/screenshots/06-new-folder.jpg" width="150" alt="Creating a new folder" /><br/><sub>New folder</sub></td>
+    <td align="center" width="20%"><img src="assets/screenshots/08-settings.jpg" width="150" alt="Appearance and behaviour settings" /><br/><sub>Settings</sub></td>
+  </tr>
+</table>
 
 ## Why you'll love it
 
