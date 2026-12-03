@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- palmPC notification small icon (alpha only): generated from the master mark geometry -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M7.5 3.38L7.5 19.38"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path
+        android:pathData="M7.5 3.38L11.75 3.38A4.25 4.25 0 0 1 11.75 11.88L7.5 11.88"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path
+        android:pathData="M4.75 19.38a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0 -5.5 0z"
+        android:fillColor="#FFFFFFFF"/>
+    <path
+        android:pathData="M12.75 7.62a3.25 3.25 0 1 0 6.5 0a3.25 3.25 0 1 0 -6.5 0z"
+        android:fillColor="#FFFFFFFF"/>
+</vector>

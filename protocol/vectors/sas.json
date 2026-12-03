@@ -1,0 +1,46 @@
+{
+  "spec": "palmPC",
+  "version": "0.8",
+  "algorithm": "code = decimal6( SHA-256(ASCII('palmpc-sas-v1') || ASCII(server_fp) || ASCII(device_id) || nonce) ) where decimal6(d)=be_uint256(d) mod 1000000 formatted as 6 digits",
+  "cases": [
+    {
+      "name": "sas-vector-1",
+      "server_fp": "Z0K3IPN_9f1Wigkt5QcunJX8m04bSygZEcqwXBmKLpQ",
+      "device_id": "0c5f0f252720b93e",
+      "nonce_b64": "m4WP3dBKCjRTX2LvSPXJe7bv3Dvk5WtLRlpA6EzF5PA=",
+      "nonce_hex": "9b858fddd04a0a34535f62ef48f5c97bb6efdc3be4e56b4b465a40e84cc5e4f0",
+      "prefix_ascii": "palmpc-sas-v1",
+      "sas_message_hex": "70616c6d70632d7361732d76315a304b3349504e5f3966315769676b74355163756e4a58386d3034625379675a4563717758426d4b4c7051306335663066323532373230623933659b858fddd04a0a34535f62ef48f5c97bb6efdc3be4e56b4b465a40e84cc5e4f0",
+      "sas_digest_hex": "197a13c675f243a22372cc87fbf6edab9eba183923c74ea0368d124db4682f56",
+      "digest_as_bigint_mod_1000000": 710934,
+      "code": "710934",
+      "code_display": "710 934"
+    },
+    {
+      "name": "sas-vector-2",
+      "server_fp": "Z0K3IPN_9f1Wigkt5QcunJX8m04bSygZEcqwXBmKLpQ",
+      "device_id": "722e8244620a065c",
+      "nonce_b64": "c28rQ2GlNKQmT8I3NWRveYKShoGcor4OvP2K+9wdrc0=",
+      "nonce_hex": "736f2b4361a534a4264fc23735646f79829286819ca2be0ebcfd8afbdc1dadcd",
+      "prefix_ascii": "palmpc-sas-v1",
+      "sas_message_hex": "70616c6d70632d7361732d76315a304b3349504e5f3966315769676b74355163756e4a58386d3034625379675a4563717758426d4b4c705137323265383234343632306130363563736f2b4361a534a4264fc23735646f79829286819ca2be0ebcfd8afbdc1dadcd",
+      "sas_digest_hex": "f1ec00eb25a7d28bc4286bcd2fd3bde1da41a5afa0fb664566956d04cc067c70",
+      "digest_as_bigint_mod_1000000": 359920,
+      "code": "359920",
+      "code_display": "359 920"
+    },
+    {
+      "name": "sas-vector-3",
+      "server_fp": "Z0K3IPN_9f1Wigkt5QcunJX8m04bSygZEcqwXBmKLpQ",
+      "device_id": "b240011406d646e2",
+      "nonce_b64": "pnu3hMIP15vEr+WClbbX+oQPp6trp4dz7oQT9g4HYe8=",
+      "nonce_hex": "a67bb784c20fd79bc4afe58295b6d7fa840fa7ab6ba78773ee8413f60e0761ef",
+      "prefix_ascii": "palmpc-sas-v1",
+      "sas_message_hex": "70616c6d70632d7361732d76315a304b3349504e5f3966315769676b74355163756e4a58386d3034625379675a4563717758426d4b4c705162323430303131343036643634366532a67bb784c20fd79bc4afe58295b6d7fa840fa7ab6ba78773ee8413f60e0761ef",
+      "sas_digest_hex": "e1682d0e7d2cab969995b5aa465f524b644f86e0d64b2b4f0f6c9f045201bba5",
+      "digest_as_bigint_mod_1000000": 997477,
+      "code": "997477",
+      "code_display": "997 477"
+    }
+  ]
+}

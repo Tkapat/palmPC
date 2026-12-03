@@ -1,0 +1,1705 @@
+openapi: 3.1.0
+info:
+  title: palmPC main API
+  version: 0.8.0
+  summary: Local file-manager protocol between the palmPC Android app and the laptop agent.
+  description: |
+    palmPC main API, served over TLS 1.3 mutual authentication on TCP 47820.
+
+    **Scope of this revision.** This document machine-describes the main-API endpoints
+    `/v1/info`, `/v1/health`, `/v1/roots`, `/v1/fs/{root}/{list,stat,file,mkdir,rename,hash,search,thumb}`,
+    `/v1/uploads*`, `/v1/jobs*`, `/v1/trash*` and `/v1/devices*`. Pairing (port 47822)
+    is normatively described in `SPEC.md` §5 and is not part of this document. The
+    thumbnail endpoint is optional; a server that omits it returns `not_implemented`.
+
+    **Auth.** Every operation requires a client certificate whose SPKI is in the
+    laptop's trusted-device registry. A missing or unknown client certificate fails
+    the TLS handshake, so there is no HTTP 401 response. The phone pins the laptop's
+    leaf SPKI fingerprint and never falls back to an unpinned connection.
+
+    **Encoding.** `fp` is base64url without padding. JSON binary fields end in `_b64`
+    and use standard base64 with padding. Error bodies follow the `Error` schema and
+    never contain absolute server paths or secrets. `openapi.yaml` and `SPEC.md` must
+    not disagree; report any mismatch to the protocol owner.
+
+    **Android 17+ clients** must hold `android.permission.ACCESS_LOCAL_NETWORK` for
+    discovery/LAN traffic (SPEC.md §6.4); this does not change the API.
+  contact:
+    name: palmPC protocol team
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: https://{host}:47820
+    description: Laptop agent main API (mTLS)
+    variables:
+      host:
+        default: palmpc.local
+        description: Address from discovery or manual entry. Identity is the pinned certificate, never the host name or IP.
+security:
+  - mtls: []
+tags:
+  - name: info
+    description: Identity and liveness.
+  - name: roots
+    description: Configured shared roots.
+  - name: files
+    description: Filesystem access within a root, including optional thumbnails.
+  - name: uploads
+    description: Resumable upload sessions.
+  - name: jobs
+    description: Background copy, move and delete jobs.
+  - name: trash
+    description: Per-root trash listing, restore and empty.
+  - name: devices
+    description: Trusted-device registry and self-revocation.
+paths:
+  /v1/info:
+    get:
+      tags: [info]
+      operationId: getInfo
+      summary: Get agent identity and server time
+      description: |
+        Returns the laptop identity and current time. Requires mTLS. Safe and idempotent.
+        Logs device_id, request_id and status; never logs secrets.
+      responses:
+        '200':
+          description: Agent identity.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/health:
+    get:
+      tags: [info]
+      operationId: getHealth
+      summary: Cheap liveness check
+      description: |
+        Returns immediately without touching the filesystem. Requires mTLS. Safe and idempotent.
+      responses:
+        '200':
+          description: Agent is alive.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/roots:
+    get:
+      tags: [roots]
+      operationId: getRoots
+      summary: List configured shared roots
+      description: |
+        Lists the roots configured on the laptop (never changed from the phone). Requires mTLS.
+        Safe and idempotent.
+      responses:
+        '200':
+          description: Configured roots.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RootsResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/fs/{root}/list:
+    get:
+      tags: [files]
+      operationId: listDirectory
+      summary: List one directory
+      description: |
+        Lists a directory inside a root. Path syntax is strict: relative, `/`-separated,
+        no leading/trailing slash, no empty/`.`/`..` components, no NUL, total <= 4096
+        bytes, each component <= 255 bytes. Symlinks are listed, never followed. Hidden
+        entries require `show_hidden=true`; deny-listed entries always return
+        `forbidden_path`. Requires mTLS. Safe and idempotent.
+      parameters:
+        - $ref: '#/components/parameters/RootId'
+        - $ref: '#/components/parameters/PathOptional'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/DirsFirst'
+        - $ref: '#/components/parameters/ShowHidden'
+      responses:
+        '200':
+          description: One page of directory entries.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/fs/{root}/stat:
+    get:
+      tags: [files]
+      operationId: statEntry
+      summary: Stat one entry
+      description: |
+        Returns metadata for one entry. Acts on the link itself (`lstat`), so a symlink
+        is reported as `kind: symlink` and is never followed. Requires mTLS. Safe and
+        idempotent.
+      parameters:
+        - $ref: '#/components/parameters/RootId'
+        - $ref: '#/components/parameters/PathRequired'
+      responses:
+        '200':
+          description: Entry metadata.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/fs/{root}/file:
+    get:
+      tags: [files]
+      operationId: downloadFile
+      summary: Download a regular file
+      description: |
+        Streams a regular file. Supports a single `Range` and strong `If-Range` by ETag.
+        Always sends `Accept-Ranges: bytes`, a strong `ETag`, and an attachment
+        `Content-Disposition`. The file is opened once and served from that descriptor.
+        Directories, symlinks and other non-regular entries return `invalid_request`.
+        Requires mTLS. Safe and idempotent apart from conditional-request semantics.
+      parameters:
+        - $ref: '#/components/parameters/RootId'
+        - $ref: '#/components/parameters/PathRequired'
+        - $ref: '#/components/parameters/RangeHeader'
+        - $ref: '#/components/parameters/IfRangeHeader'
+      responses:
+        '200':
+          description: Full file body (or full body when `If-Range` did not match).
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Accept-Ranges:
+              $ref: '#/components/headers/AcceptRanges'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Content-Disposition:
+              $ref: '#/components/headers/ContentDisposition'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Partial file body.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Accept-Ranges:
+              $ref: '#/components/headers/AcceptRanges'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Content-Range:
+              $ref: '#/components/headers/ContentRange'
+            Content-Disposition:
+              $ref: '#/components/headers/ContentDisposition'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '416':
+          $ref: '#/components/responses/RangeNotSatisfiable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/fs/{root}/mkdir:
+    post:
+      tags: [files]
+      operationId: createDirectory
+      summary: Create one directory
+      description: |
+        Creates one directory inside a writable root. The parent directory must already
+        exist and be a directory. Idempotent when the target already exists as a
+        directory: the server returns 200 with its `Entry` instead of 201. A target
+        that exists as a non-directory returns `exists`; a missing or non-directory
+        parent returns `not_found` or `conflict`.
+      parameters:
+        - $ref: '#/components/parameters/RootId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MkdirRequest'
+      responses:
+        '201':
+          description: Directory created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '200':
+          description: Directory already existed; returns its current entry.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '507':
+          $ref: '#/components/responses/InsufficientStorage'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/fs/{root}/rename:
+    post:
+      tags: [files]
+      operationId: renameEntry
+      summary: Rename an entry within its directory
+      description: |
+        Renames an existing entry in place; `new_name` is a single path component and
+        cannot move the entry to another directory. Renaming to the current name is a
+        no-op returning 200. Symlinks are renamed as links. The `conflict` policy
+        controls an existing target; `overwrite` never replaces a directory.
+      parameters:
+        - $ref: '#/components/parameters/RootId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameRequest'
+      responses:
+        '200':
+          description: Renamed entry.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '507':
+          $ref: '#/components/responses/InsufficientStorage'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/fs/{root}/hash:
+    get:
+      tags: [files]
+      operationId: hashFile
+      summary: Compute a file's SHA-256
+      description: |
+        Streams the regular file and returns the SHA-256 of its bytes. If the file
+        changes while it is being read (detected by comparing `fstat` before and
+        after), the server returns `conflict` and the client should retry. Directories
+        and symlinks are not accepted.
+      parameters:
+        - $ref: '#/components/parameters/RootId'
+        - $ref: '#/components/parameters/PathRequired'
+      responses:
+        '200':
+          description: File digest.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HashResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/fs/{root}/search:
+    get:
+      tags: [files]
+      operationId: searchFiles
+      summary: Search entry names under a path
+      description: |
+        Bounded recursive walk under `path`. Matching is a case-insensitive substring
+        on the entry name using Unicode simple case folding; the query is not a glob or
+        regex. Hidden and deny-listed entries are neither returned nor descended into.
+        Results are sorted by
+        relative path in ascending UTF-8 byte order before `limit` is applied. The walk
+        stops after 50,000 visited entries or 5 seconds; `truncated` reports whether it
+        stopped early.
+      parameters:
+        - $ref: '#/components/parameters/RootId'
+        - $ref: '#/components/parameters/PathOptional'
+        - $ref: '#/components/parameters/SearchQ'
+        - $ref: '#/components/parameters/SearchLimit'
+      responses:
+        '200':
+          description: Matching entries.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/fs/{root}/thumb:
+    get:
+      tags: [files]
+      operationId: getThumbnail
+      x-palmpc-optional: true
+      summary: Get a JPEG thumbnail (optional)
+      description: |
+        Optional endpoint. Decodes JPEG, PNG, WebP or the first frame of GIF and returns
+        a JPEG thumbnail whose longest edge is at most `size`, without upscaling. Inputs
+        larger than 50 MiB or images that fail to decode return `invalid_request`.
+        A server that does not implement thumbnails returns `not_implemented` (501).
+      parameters:
+        - $ref: '#/components/parameters/RootId'
+        - $ref: '#/components/parameters/PathRequired'
+        - $ref: '#/components/parameters/ThumbSize'
+      responses:
+        '200':
+          description: JPEG thumbnail.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              description: Private cache directive; the response is not shared.
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/uploads:
+    post:
+      tags: [uploads]
+      operationId: createUpload
+      summary: Create a resumable upload session
+      description: |
+        Creates a session bound to the authenticated device. The temporary file lives
+        under `<root>/.palmpc/tmp/` and the final entry is created only by `finish`.
+        A device may have at most four active sessions; exceeding that returns
+        `rate_limited`. Creating a session is not idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadCreateRequest'
+      responses:
+        '201':
+          description: Session created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadCreateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '507':
+          $ref: '#/components/responses/InsufficientStorage'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/uploads/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UploadId'
+    head:
+      tags: [uploads]
+      operationId: getUploadOffset
+      summary: Read the committed upload offset
+      description: |
+        Returns the offset the client may resume from. Unknown, expired or
+        other-device upload ids return `not_found`.
+      responses:
+        '200':
+          description: Current session state in headers.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Upload-Offset:
+              $ref: '#/components/headers/UploadOffset'
+            Upload-Length:
+              $ref: '#/components/headers/UploadLength'
+            Upload-Complete:
+              $ref: '#/components/headers/UploadComplete'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [uploads]
+      operationId: getUploadStatus
+      summary: Read upload session state
+      description: |
+        Returns the same state as HEAD in JSON. Unknown, expired or other-device
+        upload ids return `not_found`.
+      responses:
+        '200':
+          description: Current session state.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [uploads]
+      operationId: appendUploadChunk
+      summary: Append a chunk at the committed offset
+      description: |
+        Appends raw bytes at the committed offset. `Upload-Offset` must equal the
+        server's current offset; otherwise the server returns 409 `offset_mismatch`
+        with the real offset in `Upload-Offset` and the client must re-read state.
+        The body is 1–`chunk_size` bytes of `application/offset+octet-stream`; the
+        declared total size is never exceeded. The server acknowledges only after the
+        data is durable.
+      parameters:
+        - name: Upload-Offset
+          in: header
+          required: true
+          description: Byte offset the client believes is committed; must equal the server offset.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      requestBody:
+        required: true
+        content:
+          application/offset+octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: Chunk committed; `Upload-Offset` is the new committed offset.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Upload-Offset:
+              $ref: '#/components/headers/UploadOffset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OffsetMismatch'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [uploads]
+      operationId: abortUpload
+      summary: Abort or forget an upload session
+      description: |
+        Aborts an active session, removing its temporary file, or forgets a completed
+        session's idempotency record. Valid ids always return 204, including already
+        aborted or already forgotten sessions; unknown ids also return 204.
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/uploads/{id}/finish:
+    post:
+      tags: [uploads]
+      operationId: finishUpload
+      summary: Verify and commit an upload
+      description: |
+        Requires the committed offset to equal the declared size. The server re-reads
+        the temporary file, verifies the client-supplied SHA-256, applies the conflict
+        policy, sets `mtime_ms` when supplied, fsyncs the data and parent directory,
+        and atomically publishes the entry. A checksum mismatch returns 422 and aborts
+        the session. Repeating finish with the same SHA-256 within 24 hours returns 200
+        with the same `Entry`; a different SHA-256 for a completed session returns
+        `conflict`.
+      parameters:
+        - $ref: '#/components/parameters/UploadId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadFinishRequest'
+      responses:
+        '201':
+          description: Entry created.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '200':
+          description: Entry already committed with the same SHA-256 (idempotent repeat).
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '507':
+          $ref: '#/components/responses/InsufficientStorage'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/jobs:
+    post:
+      tags: [jobs]
+      operationId: createJob
+      summary: Start a background copy, move or delete job
+      description: |
+        Validates the whole request, then returns 202 and runs the job asynchronously.
+        Jobs are in memory and are lost on agent restart; clients should re-list after a
+        reconnect. See SPEC.md §8.14 for per-item semantics.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobCreateRequest'
+      responses:
+        '202':
+          description: Job accepted.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobCreateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '507':
+          $ref: '#/components/responses/InsufficientStorage'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/jobs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      tags: [jobs]
+      operationId: getJob
+      summary: Read job state and progress
+      description: |
+        Returns the job and per-item states. Unknown, other-device or evicted jobs
+        return `not_found`.
+      responses:
+        '200':
+          description: Job state.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [jobs]
+      operationId: cancelJob
+      summary: Request job cancellation
+      description: |
+        Requests cooperative cancellation and returns the current state. Cancellation is
+        idempotent; terminal jobs stay terminal. The in-flight item may complete, and
+        remaining items become `skipped`.
+      responses:
+        '202':
+          description: Cancellation requested.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobCreateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/trash:
+    get:
+      tags: [trash]
+      operationId: listTrash
+      summary: List a root's trash
+      description: |
+        Lists trash metadata for one root, newest first by `deleted_ms`, then
+        `trash_id`, ascending. Pagination uses the same opaque cursor rules as listing.
+      parameters:
+        - $ref: '#/components/parameters/TrashRoot'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/TrashLimit'
+      responses:
+        '200':
+          description: Trash page.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [trash]
+      operationId: emptyTrash
+      summary: Permanently empty a root's trash
+      description: |
+        Permanently deletes every item in the root's trash and its metadata. This is
+        irreversible and does not touch normal entries. Returns 204 even when the trash
+        is already empty.
+      parameters:
+        - $ref: '#/components/parameters/TrashRoot'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/trash/restore:
+    post:
+      tags: [trash]
+      operationId: restoreTrash
+      summary: Restore one trashed item
+      description: |
+        Moves a trashed item back to its original relative path, creating missing
+        parent directories. The `conflict` policy applies to an existing target.
+        Restoring does not overwrite a directory. The `Entry` returned is the restored
+        entry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrashRestoreRequest'
+      responses:
+        '200':
+          description: Restored entry.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '507':
+          $ref: '#/components/responses/InsufficientStorage'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: List trusted devices
+      description: |
+        Lists trusted devices without secrets, including the calling device marked
+        `current`. Ordering is by `paired_ms` ascending, then `device_id`.
+      responses:
+        '200':
+          description: Trusted devices.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevicesResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/devices/self:
+    delete:
+      tags: [devices]
+      operationId: revokeSelf
+      summary: Revoke the calling device
+      description: |
+        Removes the calling device from the trusted registry and closes the connection
+        after the response. The device must pair again to reconnect. Returns 204.
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: |
+        TLS 1.3 mutual authentication. The client certificate SPKI must be registered
+        on the laptop; otherwise the handshake fails. The client pins the server leaf
+        SPKI fingerprint (`fp`).
+  parameters:
+    RootId:
+      name: root
+      in: path
+      required: true
+      description: Stable root identifier configured on the laptop.
+      schema:
+        type: string
+        pattern: '^[a-z0-9][a-z0-9_-]{0,31}$'
+    PathOptional:
+      name: path
+      in: query
+      required: false
+      description: |
+        Relative path inside the root; empty means the root itself. Strict syntax from
+        SPEC.md §7.1. Invalid syntax is `invalid_request`, not `not_found`.
+      schema:
+        type: string
+        default: ''
+    PathRequired:
+      name: path
+      in: query
+      required: true
+      description: |
+        Non-empty relative path inside the root. Strict syntax from SPEC.md §7.1.
+        Invalid syntax is `invalid_request`, not `not_found`.
+      schema:
+        type: string
+        minLength: 1
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque base64url cursor from a previous `next_cursor`. An offset-based cursor is permitted; never parse it.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum entries per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 500
+    Sort:
+      name: sort
+      in: query
+      required: false
+      description: |
+        Sort key. `name` compares UTF-8 bytes; `size` and `mtime` break ties by name
+        bytes ascending.
+      schema:
+        type: string
+        enum: [name, size, mtime]
+        default: name
+    Order:
+      name: order
+      in: query
+      required: false
+      description: Sort direction applied within `dirs_first` groups.
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: asc
+    DirsFirst:
+      name: dirs_first
+      in: query
+      required: false
+      description: Put directories before non-directories regardless of `order`.
+      schema:
+        type: boolean
+        default: true
+    ShowHidden:
+      name: show_hidden
+      in: query
+      required: false
+      description: Include names starting with `.`. Deny-listed entries stay forbidden.
+      schema:
+        type: boolean
+        default: false
+    RangeHeader:
+      name: Range
+      in: header
+      required: false
+      description: |
+        Single byte range: `bytes=a-b`, `bytes=a-`, or `bytes=-n`. Multiple or malformed
+        ranges return `bad_range` (416). Unsatisfiable ranges return 416 with
+        `Content-Range: bytes */<size>`.
+      schema:
+        type: string
+    IfRangeHeader:
+      name: If-Range
+      in: header
+      required: false
+      description: |
+        Strong ETag. If it matches the current ETag, `Range` is honored; otherwise the
+        full file is returned with 200. HTTP-date values are treated as a mismatch.
+      schema:
+        type: string
+    UploadId:
+      name: id
+      in: path
+      required: true
+      description: Opaque upload id returned by `POST /v1/uploads`.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{22,64}$'
+    JobId:
+      name: id
+      in: path
+      required: true
+      description: Opaque job id returned by `POST /v1/jobs`.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{22,64}$'
+    SearchQ:
+      name: q
+      in: query
+      required: true
+      description: |
+        Case-insensitive substring to match against entry names using Unicode simple
+        case folding. 1–256 UTF-8 bytes; not a glob or regex.
+      schema:
+        type: string
+        minLength: 1
+    SearchLimit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum matches returned after sorting.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    ThumbSize:
+      name: size
+      in: query
+      required: false
+      description: Longest-edge pixel size; images are never upscaled.
+      schema:
+        type: integer
+        minimum: 32
+        maximum: 256
+        default: 256
+    TrashRoot:
+      name: root
+      in: query
+      required: true
+      description: Root whose trash is listed or emptied.
+      schema:
+        type: string
+        pattern: '^[a-z0-9][a-z0-9_-]{0,31}$'
+    TrashLimit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum trash items per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 100
+  headers:
+    RequestId:
+      description: Opaque request identifier, also embedded in error bodies.
+      schema:
+        type: string
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+        minimum: 0
+    AcceptRanges:
+      description: Advertises byte-range support.
+      schema:
+        type: string
+        enum: [bytes]
+    ETag:
+      description: Strong quoted ETag derived from device, inode, size, mtime and ctime. u64be fields are unsigned; i64be fields are two's-complement signed.
+      schema:
+        type: string
+    ContentRange:
+      description: Byte range and total size, e.g. `bytes 0-99/1000`.
+      schema:
+        type: string
+    ContentDisposition:
+      description: Attachment disposition with RFC 5987 UTF-8 `filename*` only; no ASCII filename fallback.
+      schema:
+        type: string
+    UploadOffset:
+      description: Current committed byte offset.
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    UploadLength:
+      description: Declared total upload size in bytes.
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+    UploadComplete:
+      description: Whether the upload has finished.
+      schema:
+        type: boolean
+  responses:
+    BadRequest:
+      description: Malformed path, query, cursor or header (`invalid_request`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Deny-listed path or read-only root (`forbidden_path`, `readonly_root`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Missing root or path (`not_found`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RangeNotSatisfiable:
+      description: Invalid or unsatisfiable byte range (`bad_range`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+        Content-Range:
+          $ref: '#/components/headers/ContentRange'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Rate or concurrency limit exceeded (`rate_limited`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Unexpected server error (`internal`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Conflict (`exists` or `conflict`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    OffsetMismatch:
+      description: Upload offset differs (`offset_mismatch`; `Upload-Offset` is the real current offset) or the session is already completed (`conflict`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+        Upload-Offset:
+          $ref: '#/components/headers/UploadOffset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unprocessable:
+      description: SHA-256 mismatch (`checksum_mismatch`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InsufficientStorage:
+      description: Insufficient space (`no_space`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotImplemented:
+      description: Optional endpoint not implemented (`not_implemented`).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NoContent:
+      description: No content.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+  schemas:
+    ConflictPolicy:
+      type: string
+      enum: [reject, rename, overwrite]
+      default: reject
+      description: |
+        `reject` returns 409 `exists`; `rename` picks `name (1).ext`; `overwrite`
+        replaces non-directory entries and is rejected for directories with 409
+        `conflict`.
+    MkdirRequest:
+      type: object
+      required: [path]
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+          description: |
+            Relative path of the directory to create. The parent must already exist.
+            Valid per SPEC.md §7.
+    RenameRequest:
+      type: object
+      required: [path, new_name]
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+          description: Existing relative path to rename. Valid per SPEC.md §7.
+        new_name:
+          type: string
+          description: |
+            New final component only; must not contain `/`, be `.` or `..`, or contain
+            NUL. 1–255 UTF-8 bytes.
+        conflict:
+          $ref: '#/components/schemas/ConflictPolicy'
+    HashResponse:
+      type: object
+      required: [sha256, size, mtime_ms]
+      properties:
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Lowercase hex SHA-256 of the file bytes.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        mtime_ms:
+          type: integer
+          format: int64
+    SearchResponse:
+      type: object
+      required: [entries, truncated, skipped_count]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Entry'
+        truncated:
+          type: boolean
+          description: True when the walk stopped at the entry or time bound.
+        skipped_count:
+          type: integer
+          minimum: 0
+          description: Entries skipped because their names are not valid UTF-8.
+    UploadCreateRequest:
+      type: object
+      required: [root, dir, name, size]
+      additionalProperties: false
+      properties:
+        root:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_-]{0,31}$'
+        dir:
+          type: string
+          description: Existing destination directory relative to the root; empty string means the root.
+        name:
+          type: string
+          description: |
+            Final file name only; must not contain `/`, be `.` or `..`, or contain NUL.
+            1–255 UTF-8 bytes.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        mtime_ms:
+          type: integer
+          format: int64
+          description: Optional modification time to apply at commit.
+        conflict:
+          $ref: '#/components/schemas/ConflictPolicy'
+    UploadCreateResponse:
+      type: object
+      required: [upload_id, offset, chunk_size]
+      properties:
+        upload_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{22,64}$'
+        offset:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Always 0 for a new session.
+        chunk_size:
+          type: integer
+          minimum: 1
+          description: Maximum PATCH body size in bytes.
+    UploadStatus:
+      type: object
+      required: [upload_id, offset, size, chunk_size, state]
+      properties:
+        upload_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{22,64}$'
+        offset:
+          type: integer
+          format: int64
+          minimum: 0
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        chunk_size:
+          type: integer
+          minimum: 1
+        state:
+          type: string
+          enum: [active, completed]
+    UploadFinishRequest:
+      type: object
+      required: [sha256]
+      additionalProperties: false
+      properties:
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Lowercase hex SHA-256 of the complete file.
+    Expect:
+      type: object
+      required: [size, mtime_ms]
+      additionalProperties: false
+      properties:
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        mtime_ms:
+          type: integer
+          format: int64
+    JobOp:
+      type: string
+      enum: [copy, move, delete]
+    JobItemRequest:
+      type: object
+      required: [path]
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+          description: Source relative path. Valid per SPEC.md §7.
+        expect:
+          $ref: '#/components/schemas/Expect'
+    JobCreateRequest:
+      type: object
+      required: [op, root, items]
+      additionalProperties: false
+      properties:
+        op:
+          $ref: '#/components/schemas/JobOp'
+        root:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_-]{0,31}$'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/JobItemRequest'
+        dest_root:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_-]{0,31}$'
+          description: Destination root for copy/move; defaults to `root`.
+        dest_dir:
+          type: string
+          description: |
+            Destination directory for copy/move, relative to the destination root;
+            empty string means the root. Must be absent for delete.
+        conflict:
+          $ref: '#/components/schemas/ConflictPolicy'
+        permanent:
+          type: boolean
+          default: false
+          description: Delete only; true skips the trash.
+    JobState:
+      type: string
+      enum: [queued, running, done, failed, cancelled]
+    JobCreateResponse:
+      type: object
+      required: [job_id, state]
+      properties:
+        job_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{22,64}$'
+        state:
+          $ref: '#/components/schemas/JobState'
+    JobProgress:
+      type: object
+      required: [files_total, files_done, bytes_total, bytes_done]
+      properties:
+        files_total:
+          type: integer
+          minimum: 0
+        files_done:
+          type: integer
+          minimum: 0
+        bytes_total:
+          type: integer
+          format: int64
+          minimum: 0
+        bytes_done:
+          type: integer
+          format: int64
+          minimum: 0
+    ItemError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    JobItem:
+      type: object
+      required: [path, state]
+      properties:
+        path:
+          type: string
+        state:
+          type: string
+          enum: [pending, running, done, failed, skipped]
+        error:
+          $ref: '#/components/schemas/ItemError'
+    Job:
+      type: object
+      required: [job_id, op, state, created_ms, progress, items]
+      properties:
+        job_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{22,64}$'
+        op:
+          $ref: '#/components/schemas/JobOp'
+        state:
+          $ref: '#/components/schemas/JobState'
+        created_ms:
+          type: integer
+          format: int64
+        started_ms:
+          type: [integer, 'null']
+          format: int64
+        finished_ms:
+          type: [integer, 'null']
+          format: int64
+        progress:
+          $ref: '#/components/schemas/JobProgress'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobItem'
+    TrashItem:
+      type: object
+      required: [trash_id, root, original_path, name, kind, size, mtime_ms, deleted_ms, deleted_by]
+      properties:
+        trash_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{22,64}$'
+        root:
+          type: string
+        original_path:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [file, dir, symlink, other]
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        mtime_ms:
+          type: integer
+          format: int64
+        deleted_ms:
+          type: integer
+          format: int64
+        deleted_by:
+          type: string
+          pattern: '^[0-9a-f]{16}$'
+    TrashListResponse:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrashItem'
+        next_cursor:
+          type: [string, 'null']
+    TrashRestoreRequest:
+      type: object
+      required: [root, trash_id]
+      additionalProperties: false
+      properties:
+        root:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_-]{0,31}$'
+        trash_id:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{22,64}$'
+        conflict:
+          $ref: '#/components/schemas/ConflictPolicy'
+    Device:
+      type: object
+      required: [device_id, name, paired_ms, last_seen_ms, current]
+      properties:
+        device_id:
+          type: string
+          pattern: '^[0-9a-f]{16}$'
+        name:
+          type: string
+        paired_ms:
+          type: integer
+          format: int64
+        last_seen_ms:
+          type: [integer, 'null']
+          format: int64
+        current:
+          type: boolean
+    DevicesResponse:
+      type: object
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+    Info:
+      type: object
+      description: Agent identity and current server time.
+      required: [agent_id, agent_name, proto, server_time]
+      properties:
+        agent_id:
+          type: string
+          pattern: '^[0-9a-f]{16}$'
+          description: First 16 lowercase hex chars of SHA-256(server SPKI DER).
+        agent_name:
+          type: string
+          description: Display name, 1..64 UTF-8 bytes.
+        proto:
+          type: string
+          enum: ['1']
+          description: Wire protocol version.
+        server_time:
+          type: string
+          format: date-time
+          description: RFC 3339 UTC with milliseconds and `Z`.
+    Health:
+      type: object
+      description: Liveness response.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Root:
+      type: object
+      description: One shared root configured on the laptop.
+      required: [id, name, writable, free_bytes, total_bytes]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_-]{0,31}$'
+        name:
+          type: string
+        writable:
+          type: boolean
+        free_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        total_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+    RootsResponse:
+      type: object
+      required: [roots]
+      properties:
+        roots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Root'
+    Entry:
+      type: object
+      description: Metadata for one directory entry, from `lstat` (symlinks are not followed).
+      required: [name, path, kind, size, mtime_ms]
+      properties:
+        name:
+          type: string
+          description: Final component, UTF-8, never contains `/`.
+        path:
+          type: string
+          description: Path relative to the root, `/`-separated.
+        kind:
+          type: string
+          enum: [file, dir, symlink, other]
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: lstat size in bytes; 0 for directories.
+        mtime_ms:
+          type: integer
+          format: int64
+          description: Modification time in Unix milliseconds, floored.
+    ListResponse:
+      type: object
+      description: One page of directory entries.
+      required: [entries, next_cursor, skipped_count]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Entry'
+        next_cursor:
+          type: [string, 'null']
+          description: Opaque cursor for the next page, or null at the end.
+        skipped_count:
+          type: integer
+          minimum: 0
+          description: Entries skipped in this response because their names are not valid UTF-8.
+    Error:
+      type: object
+      description: Error envelope. Messages never contain absolute paths or secrets.
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              enum:
+                - invalid_request
+                - forbidden_path
+                - readonly_root
+                - not_found
+                - exists
+                - offset_mismatch
+                - conflict
+                - bad_range
+                - checksum_mismatch
+                - not_implemented
+                - rate_limited
+                - no_space
+                - internal
+                - pairing_bad_cert
+                - pairing_bad_proof
+                - pairing_rejected
+                - pairing_expired
+                - pairing_locked
+            message:
+              type: string
+              description: Human-readable, no absolute paths, no secrets.
+            request_id:
+              type: string
+              description: Matches the X-Request-Id response header.

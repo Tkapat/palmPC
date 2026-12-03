@@ -1,0 +1,79 @@
+# palmPC — public repository
+#
+# A small set of internal/private paths, plus all secrets, dependencies
+# and build output, are excluded. Everything else is published.
+
+# --- private: internal coordination, plans and security notes ---
+/inbox/
+/STATUS.md
+/MASTER_PLAN.md
+/AI.md
+/AGENTS.md
+**/AGENTS.md
+/protocol/SECURITY.md
+/agent/agent_plan.md
+/app/docs/backend_plan.md
+/app/docs/frontned_plan.md
+/app/docs/uiux_plan.md
+/ops/ops_plan.md
+/protocol/protocol_plan.md
+
+# --- secrets, keys, signing and runtime state ---
+*.keystore
+*.jks
+*.pem
+*.key
+*.p12
+*.pfx
+*.bks
+*.der
+*.crt
+*.cer
+*.csr
+*.env
+local.properties
+/secrets/
+/state/
+/.palmpc/
+id_rsa*
+*.kdbx
+*.gpg
+*.asc
+
+# --- dependencies and build output ---
+/target/
+**/target/
+node_modules/
+**/node_modules/
+build/
+**/build/
+dist/
+**/dist/
+.gradle/
+**/.gradle/
+.cxx/
+**/.cxx/
+.kotlin/
+**/.kotlin/
+DerivedData/
+**/Pods/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage/
+**/coverage/
+*.apk
+*.aab
+*.ipa
+*.hprof
+*.jsbundle
+.metro-health-check*
+
+# --- editors and OS files ---
+.DS_Store
+.idea/
+*.iml
+.vscode/

@@ -1,0 +1,33 @@
+[Unit]
+Description=palmPC agent
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/palmpcd --config %h/.config/palmpc/config.toml
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=palmpc
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=-%h/.local/share/palmpc
+# AF_NETLINK is needed by getifaddrs() inside mdns-sd for _palmpc._tcp advertisement.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallFilter=@system-service
+SystemCallFilter=openat2 renameat2 statx fsync fallocate
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+# RestrictSUIDSGID=yes breaks openat2() with ENOSYS on systemd 259 / kernel 7.3.4,
+# which the confined FS needs; the directives above still bound the risk.
+
+[Install]
+WantedBy=default.target

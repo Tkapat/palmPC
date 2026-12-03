@@ -1,0 +1,46 @@
+{
+  "spec": "palmPC",
+  "version": "0.8",
+  "serialization": "UTF-8, no whitespace, keys in order p,v,id,port,ts, decimal integers, no trailing newline, total <= 256 bytes",
+  "cases": [
+    {
+      "name": "beacon-vector-1",
+      "fields": {
+        "p": "palmpc",
+        "v": 1,
+        "id": "0c5f0f252720b93e",
+        "port": 47820,
+        "ts": 1764547200
+      },
+      "beacon_json": "{\"p\":\"palmpc\",\"v\":1,\"id\":\"0c5f0f252720b93e\",\"port\":47820,\"ts\":1764547200}",
+      "beacon_utf8_hex": "7b2270223a2270616c6d7063222c2276223a312c226964223a2230633566306632353237323062393365222c22706f7274223a34373832302c227473223a313736343534373230307d",
+      "byte_length": 73
+    },
+    {
+      "name": "beacon-vector-2",
+      "fields": {
+        "p": "palmpc",
+        "v": 1,
+        "id": "722e8244620a065c",
+        "port": 47820,
+        "ts": 1764547205
+      },
+      "beacon_json": "{\"p\":\"palmpc\",\"v\":1,\"id\":\"722e8244620a065c\",\"port\":47820,\"ts\":1764547205}",
+      "beacon_utf8_hex": "7b2270223a2270616c6d7063222c2276223a312c226964223a2237323265383234343632306130363563222c22706f7274223a34373832302c227473223a313736343534373230357d",
+      "byte_length": 73
+    },
+    {
+      "name": "beacon-vector-3",
+      "fields": {
+        "p": "palmpc",
+        "v": 1,
+        "id": "b240011406d646e2",
+        "port": 47820,
+        "ts": 1798761600
+      },
+      "beacon_json": "{\"p\":\"palmpc\",\"v\":1,\"id\":\"b240011406d646e2\",\"port\":47820,\"ts\":1798761600}",
+      "beacon_utf8_hex": "7b2270223a2270616c6d7063222c2276223a312c226964223a2262323430303131343036643634366532222c22706f7274223a34373832302c227473223a313739383736313630307d",
+      "byte_length": 73
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-label="palmPC is private by design: traffic stays on your network, only paired devices connect, traffic is encrypted, and access can be revoked">
+  <rect width="1200" height="420" rx="28" fill="#eef2ff"/>
+
+  <g font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+    <text x="600" y="62" font-size="30" font-weight="700" fill="#312e81" text-anchor="middle">Private by design</text>
+    <text x="600" y="92" font-size="16" fill="#4338ca" text-anchor="middle">Your files stay yours — on your devices, on your network.</text>
+
+    <!-- Card 1 -->
+    <rect x="40" y="128" width="260" height="236" rx="20" fill="#ffffff" stroke="#dbeafe"/>
+    <circle cx="170" cy="196" r="36" fill="#eef2ff"/>
+    <g transform="translate(150,176)" stroke="#6366f1" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 24 a21 21 0 0 1 28 0"/>
+      <path d="M12 30 a12 12 0 0 1 16 0"/>
+      <path d="M18 36 a3 3 0 0 1 4 0"/>
+    </g>
+    <text x="170" y="270" font-size="17" font-weight="700" fill="#0f172a" text-anchor="middle">Stays on your network</text>
+    <text x="170" y="300" font-size="14" fill="#64748b" text-anchor="middle">No cloud uploads.</text>
+    <text x="170" y="322" font-size="14" fill="#64748b" text-anchor="middle">No third-party servers.</text>
+
+    <!-- Card 2 -->
+    <rect x="330" y="128" width="260" height="236" rx="20" fill="#ffffff" stroke="#dbeafe"/>
+    <circle cx="460" cy="196" r="36" fill="#eef2ff"/>
+    <g transform="translate(440,174)" stroke="#6366f1" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="6" y="16" width="28" height="22" rx="5"/>
+      <path d="M12 16 v-6 a8 8 0 0 1 16 0 v6"/>
+      <circle cx="20" cy="27" r="2.5" fill="#6366f1" stroke="none"/>
+    </g>
+    <text x="460" y="270" font-size="17" font-weight="700" fill="#0f172a" text-anchor="middle">Paired devices only</text>
+    <text x="460" y="300" font-size="14" fill="#64748b" text-anchor="middle">A device must be approved</text>
+    <text x="460" y="322" font-size="14" fill="#64748b" text-anchor="middle">before it can connect.</text>
+
+    <!-- Card 3 -->
+    <rect x="620" y="128" width="260" height="236" rx="20" fill="#ffffff" stroke="#dbeafe"/>
+    <circle cx="750" cy="196" r="36" fill="#eef2ff"/>
+    <g transform="translate(730,174)" stroke="#6366f1" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 4 l12 5 v10 c0 8 -7 14 -12 15 -5 -1 -12 -7 -12 -15 V9 z"/>
+      <path d="M14 20 l4 4 8 -9"/>
+    </g>
+    <text x="750" y="270" font-size="17" font-weight="700" fill="#0f172a" text-anchor="middle">Encrypted in transit</text>
+    <text x="750" y="300" font-size="14" fill="#64748b" text-anchor="middle">Traffic between your</text>
+    <text x="750" y="322" font-size="14" fill="#64748b" text-anchor="middle">devices is protected.</text>
+
+    <!-- Card 4 -->
+    <rect x="910" y="128" width="250" height="236" rx="20" fill="#ffffff" stroke="#dbeafe"/>
+    <circle cx="1035" cy="196" r="36" fill="#eef2ff"/>
+    <g transform="translate(1015,174)" stroke="#6366f1" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 4 l12 5 v10 c0 8 -7 14 -12 15 -5 -1 -12 -7 -12 -15 V9 z"/>
+      <path d="M15 20 l10 10"/><path d="M25 20 l-10 10"/>
+    </g>
+    <text x="1035" y="270" font-size="17" font-weight="700" fill="#0f172a" text-anchor="middle">Revoke anytime</text>
+    <text x="1035" y="300" font-size="14" fill="#64748b" text-anchor="middle">Remove a device and</text>
+    <text x="1035" y="322" font-size="14" fill="#64748b" text-anchor="middle">its access ends at once.</text>
+  </g>
+</svg>

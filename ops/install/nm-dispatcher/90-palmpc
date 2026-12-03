@@ -1,0 +1,74 @@
+#!/bin/sh
+set -u
+
+STATE=/var/lib/palmpc/firewall-state
+RUNDIR=/run/palmpc
+GW_FILE=$RUNDIR/gateway
+ZONE=palmpc
+
+[ -r "$STATE" ] || exit 0
+
+CONNECTION=$(sed -n 's/^CONNECTION=//p' "$STATE" | head -n 1)
+[ -n "$CONNECTION" ] || exit 0
+[ "${CONNECTION_ID:-}" = "$CONNECTION" ] || exit 0
+
+case "${ACTION:-}" in
+    up|down) ;;
+    *) exit 0 ;;
+esac
+
+valid_ipv4() {
+    case "$1" in
+        *[!0-9.]*|.*|*..*|*.) return 1 ;;
+    esac
+    old_ifs=$IFS
+    IFS=.
+    set -- $1
+    IFS=$old_ifs
+    [ "$#" -eq 4 ] || return 1
+    for octet in "$@"; do
+        [ "$octet" -ge 0 ] 2>/dev/null && [ "$octet" -le 255 ] || return 1
+    done
+    return 0
+}
+
+add_rule() {
+    gateway=$1
+    for port in 47820 47822; do
+        firewall-cmd --zone="$ZONE" \
+            --add-rich-rule="rule family=ipv4 source address=$gateway/32 port port=$port protocol=tcp accept" \
+            >/dev/null 2>&1 || true
+    done
+}
+
+remove_rule() {
+    gateway=$1
+    for port in 47820 47822; do
+        firewall-cmd --zone="$ZONE" \
+            --remove-rich-rule="rule family=ipv4 source address=$gateway/32 port port=$port protocol=tcp accept" \
+            >/dev/null 2>&1 || true
+    done
+}
+
+if [ "${ACTION}" = up ]; then
+    gateway=${IP4_GATEWAY:-}
+    valid_ipv4 "$gateway" || exit 0
+    mkdir -p "$RUNDIR"
+    chmod 700 "$RUNDIR"
+    printf '%s\n' "$gateway" > "$GW_FILE"
+    chmod 600 "$GW_FILE"
+    add_rule "$gateway"
+    logger -t palmpc-dispatcher "allowed 47820/47822 from $gateway on $CONNECTION"
+else
+    gateway=${IP4_GATEWAY:-}
+    if [ -r "$GW_FILE" ]; then
+        gateway=$(head -n 1 "$GW_FILE")
+        rm -f "$GW_FILE"
+    fi
+    if valid_ipv4 "$gateway"; then
+        remove_rule "$gateway"
+        logger -t palmpc-dispatcher "removed 47820/47822 rule for $gateway"
+    fi
+fi
+
+exit 0

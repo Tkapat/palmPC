@@ -1,0 +1,44 @@
+buildscript {
+    ext {
+        buildToolsVersion = "36.0.0"
+        minSdkVersion = 24
+        compileSdkVersion = 36
+        targetSdkVersion = 36
+        ndkVersion = "27.1.12297006"
+        kotlinVersion = "2.2.0"
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle")
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        classpath("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.2.0-2.0.2")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
+
+// @react-native-community/blur bundles eightbitlab BlurView 2.0.4, whose
+// PreDrawBlurController snapshots the whole root view during onPreDraw. That can
+// race with React Native view-tree mutations and crash with
+// IndexOutOfBoundsException inside ViewGroup.dispatchDraw. We compile a
+// crash-safe vendored copy of the same library into the blur module and drop the
+// upstream artifact. Sources live in android/blurview-patch/.
+allprojects {
+    configurations.all {
+        exclude group: "com.github.Dimezis", module: "BlurView"
+    }
+}
+
+subprojects { subproject ->
+    if (subproject.name == "react-native-community_blur") {
+        subproject.plugins.withId("com.android.library") {
+            subproject.extensions.getByName("android").sourceSets.getByName("main").java.srcDir(
+                new File(rootDir, "blurview-patch")
+            )
+        }
+    }
+}

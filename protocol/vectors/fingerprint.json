@@ -1,0 +1,39 @@
+{
+  "spec": "palmPC",
+  "version": "0.8",
+  "algorithm": "fp = base64url-no-pad(SHA-256(SPKI DER)); agent_id = first 16 lowercase hex chars of SHA-256(SPKI DER)",
+  "cases": [
+    {
+      "name": "p256-vector-1",
+      "curve": "P-256",
+      "spki_der_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEX2Bs2RnNyQ4uVMOWDBpLPzBOlNLszzxew+w/0IhZ5NpWijG6YWgUGQwEkoVMv9UpkNHhuuTGlMPJTa2FPV4WKQ==",
+      "spki_der_sha256_hex": "0c5f0f252720b93ea6d79b17dae90bffa094cc5a825d3e57e915cce889b7ba48",
+      "fp": "DF8PJScguT6m15sX2ukL_6CUzFqCXT5X6RXM6Im3ukg",
+      "agent_id": "0c5f0f252720b93e"
+    },
+    {
+      "name": "p256-vector-2",
+      "curve": "P-256",
+      "spki_der_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE6Yo9XrurM8K2xPFzSxlI4IXbR+FNjbNDGgYDy3GXUyzvvlKrG7AhT4c3jYDGCwH3q7MR2t+FuRZpVt9dWld48A==",
+      "spki_der_sha256_hex": "722e8244620a065c47730ef4ce8d30ad0445e17f9259b0a0468c9f8ea029d5ab",
+      "fp": "ci6CRGIKBlxHcw70zo0wrQRF4X-SWbCgRoyfjqAp1as",
+      "agent_id": "722e8244620a065c"
+    },
+    {
+      "name": "p256-vector-3",
+      "curve": "P-256",
+      "spki_der_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE9Fp/2A21WaGCVMa7g+Y7HW5f2SMiZorBWIuZPTd1gfy4YsyfPAN1uz3uGLmE1BNe5ybCAq9DZMNWNa69wSH7Kg==",
+      "spki_der_sha256_hex": "b240011406d646e269c319b08249587297383571e1a43f244534fe1be0f17a55",
+      "fp": "skABFAbWRuJpwxmwgklYcpc4NXHhpD8kRTT-G-DxelU",
+      "agent_id": "b240011406d646e2"
+    },
+    {
+      "name": "p256-vector-4",
+      "curve": "P-256",
+      "spki_der_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEMhcmIle1yoIIudUnwQu7AwmBT990EYdgl7t2SfLNO89GBbsV434/v5f5bl0BjOvGws3sQZTigDxpap1Vf1I3FQ==",
+      "spki_der_sha256_hex": "6742b720f37ff5fd568a092de5072e9c95fc9b4e1b4b281911cab05c198a2e94",
+      "fp": "Z0K3IPN_9f1Wigkt5QcunJX8m04bSygZEcqwXBmKLpQ",
+      "agent_id": "6742b720f37ff5fd"
+    }
+  ]
+}

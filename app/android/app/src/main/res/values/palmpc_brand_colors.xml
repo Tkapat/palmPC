@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="palmpc_black">#0B0B0C</color>
+    <color name="palmpc_cream">#F4EEDF</color>
+    <color name="palmpc_tangerine">#FF8A4C</color>
+    <color name="palmpc_paper">#F6F0E1</color>
+    <color name="palmpc_ink">#16150F</color>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Downloaded laptop files handed to other apps. -->
+    <cache-path name="cache" path="." />
+    <!-- Phone files shared/opened from the browser. -->
+    <external-path name="external" path="." />
+</paths>
